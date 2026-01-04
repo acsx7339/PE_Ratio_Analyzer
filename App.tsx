@@ -613,7 +613,8 @@ const App: React.FC = () => {
                           <th className="px-6 py-4 text-xs font-bold text-slate-400 uppercase">標的</th>
                           <th className="px-6 py-4 text-xs font-bold text-slate-400 uppercase">現價</th>
                           <th className="px-6 py-4 text-xs font-bold text-slate-400 uppercase">PB</th>
-                          <th className="px-6 py-4 text-xs font-bold text-slate-400 uppercase">ROE</th>
+                          <th className="px-6 py-4 text-xs font-bold text-slate-400 uppercase">連續配息</th>
+                          <th className="px-6 py-4 text-xs font-bold text-slate-400 uppercase">ROE (3年均)</th>
                           <th className="px-6 py-4 text-xs font-bold text-slate-400 uppercase text-right">估值位階</th>
                         </tr>
                       </thead>
@@ -631,7 +632,10 @@ const App: React.FC = () => {
                             </td>
                             <td className="px-6 py-4 font-mono font-bold text-slate-600">${s.currentPrice}</td>
                             <td className="px-6 py-4 font-mono font-bold text-slate-600">{s.currentPB.toFixed(2)}x</td>
-                            <td className="px-6 py-4 font-mono font-bold text-emerald-600">{s.roe}%</td>
+                            <td className="px-6 py-4 font-mono font-bold text-slate-600">{s.consecutiveYears}年</td>
+                            <td className="px-6 py-4 font-mono font-bold text-emerald-600">
+                                {s.roe}% <span className="text-[10px] text-slate-400 ml-1">({s.avgRoe3Y}%)</span>
+                            </td>
                             <td className="px-6 py-4 text-right">
                               {s.isGreenZone ? (
                                 <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-full text-[10px] font-black tracking-wide">

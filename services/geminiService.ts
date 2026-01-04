@@ -1,6 +1,6 @@
 
 import { GoogleGenAI, Type } from "@google/genai";
-import { AnalysisResult, ScannerResult, MarketResult, NewsResponse, FINANCIAL_STOCKS, MARKET_TICKERS } from "../types";
+import { AnalysisResult, ScannerResult, MarketResult, NewsResponse, FINANCIAL_STOCKS, LONG_TERM_STOCKS, MARKET_TICKERS } from "../types";
 
 const cleanAndParseJSON = (text: string | undefined) => {
   if (!text) return null;
@@ -26,7 +26,6 @@ const cleanAndParseJSON = (text: string | undefined) => {
     return JSON.parse(cleaned);
   } catch (e) {
     console.error("Failed to parse JSON response:", e);
-    // console.log("Raw text was:", text); // Uncomment for debugging if needed
     return null;
   }
 };
@@ -41,6 +40,7 @@ export const analyzeStock = async (ticker: string): Promise<AnalysisResult> => {
     model: "gemini-3-pro-preview",
     contents: prompt,
     config: {
+      temperature: 0,
       tools: [{ googleSearch: {} }],
       responseMimeType: "application/json",
       responseSchema: {
@@ -132,40 +132,51 @@ export const analyzeStock = async (ticker: string): Promise<AnalysisResult> => {
 export const scanFinancialStocks = async (isBroadMarket: boolean = false): Promise<ScannerResult[]> => {
   const ai = new GoogleGenAI({ apiKey: process.env.API_KEY || '' });
   
-  const scopeDescription = isBroadMarket 
-    ? "全台股市場 (篩選具有高流動性與強勁趨勢之金選標的)" 
-    : `金融板塊 [${FINANCIAL_STOCKS.join(", ")}]`;
-
+  const strictFinancialList = FINANCIAL_STOCKS.join(", ");
+  const longTermList = LONG_TERM_STOCKS.join(", ");
+  
+  // Use explicit lists for both cases to ensure consistency
+  const targetList = isBroadMarket 
+    ? `下列指定長線觀察清單 (共${LONG_TERM_STOCKS.length}檔): [${longTermList}]` 
+    : `下列嚴格指定清單 (共${FINANCIAL_STOCKS.length}檔): [${strictFinancialList}]`;
+  
   const strategyPrompt = isBroadMarket ? `
-  ⚠️ 長予投資核心篩選邏輯 (必須嚴格執行)：
-  1. 【月線層級 - 趨勢強勢且極度收斂】：
-     - 月線 MA5 與 MA20 方向皆必須向上。
-     - ⚠️ 關鍵條件：均線必須呈現糾結收斂狀態。公式為：MA5 > MA20 且 (MA5 - MA20) / MA20 < 5%。
-     - 若均線發散 (差距大於 5%) 則不予錄取。
-  2. 【日線層級 - 回測買點】：
-     - 收盤價 < 過去 20 日最高價 (代表已有適度拉回)。
-     - 收盤價 > 日線 20MA (生命線之上)。
-     - 乖離率控制：收盤價與 20MA 的距離必須在 5% 以內。
-  3. 【籌碼嚴格篩選】：
-     - 散戶定義：持股 < 50 張 (50,000股) 的股東。
-     - ⚠️ 絕對條件：本週「持股 < 50張 的總人數」必須 小於 上週。
-     - (retailCountCurrent < retailCountPrevious)。
-     - 請務必排除散戶人數增加的標的。` : "";
+  針對清單中的「每一檔」股票，請提供最準確的原始數據 (不論是否符合策略皆須回傳)：
+   1. 最新收盤價 (currentPrice)
+   2. 本週與上週散戶持股人數 (<50張) (retailCountCurrent, retailCountPrevious)
+   3. 簡述月線 MA5/MA20 是否向上且糾結 (monthlyTrendDesc)
+   4. 簡述日線是否回測 20MA (dailyPullbackDesc)
+   5. 20日均量 (averageVolume20d)
+   
+   長予策略定義 (供描述參考)：
+   - 月線: 多頭排列且均線糾結
+   - 日線: 收盤價 < 20日高點 且 > 20MA
+   - 籌碼: 散戶人數減少` : 
+  `針對清單中的「每一檔」股票，請提供最準確的原始數據：
+   1. 最新收盤價 (currentPrice)
+   2. 最新每股淨值 (BVPS)
+   3. 歷史 PB 25分位數 (pb25)
+   4. 連續配息年數 (consecutiveYears)
+   5. 最新年度 ROE 與 近三年平均 ROE (avgRoe3Y)
+   6. 本週與上週散戶持股人數變化
+   7. 簡述月線與日線趨勢 (monthlyTrendDesc, dailyPullbackDesc) - 若無明顯趨勢請填寫"盤整"`;
 
-  const prompt = `你是一位專業的台股量化選股專家。請針對 ${scopeDescription} 進行全盤掃描。
+  const prompt = `你是一個嚴格的數據提取引擎。請針對以下範圍進行分析：${targetList}。
+  
   ${strategyPrompt}
-  
-  請回傳 JSON 格式列表，並針對每一檔符合標的填寫以下說明欄位：
-  - monthlyTrendDesc: 簡短描述月線收斂狀態 (限 20 字內)。
-  - dailyPullbackDesc: 簡短描述日線拉回狀態 (限 20 字內)。
-  - isLongTermInvest: 必須符合上述月線收斂且日線回測之條件才標記為 true。
-  
-  請提供 **8-10** 檔目前市場中最符合條件的標的 (避免回應過長導致失敗)。請務必針對每一檔檢查集保戶股權分散表，確認「持股小於50張」的人數呈現減少趨勢。`;
+
+  嚴格指令：
+  1. 請務必使用 Google Search 獲取數據。
+  2. 數據必須真實，不可造假。資料必須基於最新交易日。
+  3. 請回傳清單中「所有」標的的數據，不要漏掉任何一檔。
+  4. 回傳格式為 JSON，不要包含任何額外說明。
+  `;
   
   const response = await ai.models.generateContent({
     model: "gemini-3-pro-preview",
     contents: prompt,
     config: {
+      temperature: 0,
       tools: [{ googleSearch: {} }],
       responseMimeType: "application/json",
       responseSchema: {
@@ -176,29 +187,23 @@ export const scanFinancialStocks = async (isBroadMarket: boolean = false): Promi
             type: Type.ARRAY,
             items: {
               type: Type.OBJECT,
-              required: ["ticker", "name", "currentPrice", "currentPB", "greenThreshold", "gapToThreshold", "isGreenZone", "dividendYield", "consecutiveYears", "roe", "avgRoe3Y", "eps", "epsGrowth", "isRoeStable", "averageVolume20d", "isLiquid", "isSafe", "isLongTermInvest", "retailCountCurrent", "retailCountPrevious", "isRetailDecreasing", "monthlyTrendDesc", "dailyPullbackDesc"],
+              required: ["ticker", "name", "currentPrice", "bvps", "pb25", "pb50", "dividendYield", "consecutiveYears", "roe", "avgRoe3Y", "eps", "epsGrowth", "averageVolume20d", "retailCountCurrent", "retailCountPrevious", "monthlyTrendDesc", "dailyPullbackDesc"],
               properties: {
                 ticker: { type: Type.STRING },
                 name: { type: Type.STRING },
                 currentPrice: { type: Type.NUMBER },
-                currentPB: { type: Type.NUMBER },
-                greenThreshold: { type: Type.NUMBER },
-                gapToThreshold: { type: Type.NUMBER },
-                isGreenZone: { type: Type.BOOLEAN },
+                bvps: { type: Type.NUMBER },
+                pb25: { type: Type.NUMBER },
+                pb50: { type: Type.NUMBER },
                 dividendYield: { type: Type.NUMBER },
                 consecutiveYears: { type: Type.INTEGER },
                 roe: { type: Type.NUMBER },
                 avgRoe3Y: { type: Type.NUMBER },
                 eps: { type: Type.NUMBER },
                 epsGrowth: { type: Type.NUMBER },
-                isRoeStable: { type: Type.BOOLEAN },
                 averageVolume20d: { type: Type.NUMBER },
-                isLiquid: { type: Type.BOOLEAN },
-                isSafe: { type: Type.BOOLEAN },
-                isLongTermInvest: { type: Type.BOOLEAN },
                 retailCountCurrent: { type: Type.NUMBER },
                 retailCountPrevious: { type: Type.NUMBER },
-                isRetailDecreasing: { type: Type.BOOLEAN },
                 monthlyTrendDesc: { type: Type.STRING },
                 dailyPullbackDesc: { type: Type.STRING }
               }
@@ -213,18 +218,58 @@ export const scanFinancialStocks = async (isBroadMarket: boolean = false): Promi
   if (!parsed || !parsed.results) {
      throw new Error("Invalid scanner data returned from model");
   }
-  return parsed.results;
+
+  // --- STRICT POST-PROCESSING LOGIC IN TYPESCRIPT ---
+  const processedResults: ScannerResult[] = parsed.results.map((item: any) => {
+    const currentPB = item.currentPrice / (item.bvps || 1);
+    const greenThreshold = item.pb25 || 0;
+    
+    // 條件 1: 股價 < PB 25分位 (便宜)
+    const isPriceCheap = greenThreshold > 0 && currentPB < greenThreshold;
+    
+    // 條件 2: 連續配息 >= 5年
+    const isDividendStable = (item.consecutiveYears || 0) >= 5;
+    
+    // 條件 3: ROE 穩定成長 (定義：最新 ROE 大於等於 3年均 且 ROE 為正)
+    const isRoeStable = (item.roe || 0) >= (item.avgRoe3Y || 0) && (item.roe || 0) > 0;
+
+    // 只有全部滿足才是 Green Zone (AND 邏輯)
+    const isGreenZone = isPriceCheap && isDividendStable && isRoeStable;
+
+    const gapToThreshold = greenThreshold > 0 
+      ? ((currentPB - greenThreshold) / greenThreshold) * 100 
+      : 0;
+
+    const isRetailDecreasing = (item.retailCountCurrent || 0) < (item.retailCountPrevious || 0);
+
+    return {
+      ...item,
+      currentPB,
+      isGreenZone,     // 嚴格三項聯集判斷
+      greenThreshold,
+      gapToThreshold,
+      isSafe: isDividendStable && isRoeStable,
+      isLongTermInvest: isBroadMarket ? isRetailDecreasing : (isGreenZone && isRetailDecreasing),
+      isRetailDecreasing,
+      isLiquid: (item.averageVolume20d || 0) > 300,
+      isRoeStable: isRoeStable
+    };
+  });
+
+  return processedResults;
 };
 
 export const scanMarketStatus = async (): Promise<MarketResult[]> => {
   const ai = new GoogleGenAI({ apiKey: process.env.API_KEY || '' });
   const tickers = MARKET_TICKERS.join(", ");
-  const prompt = `請分析台股大盤及核心 ETF：[${tickers}]。重點在於季線乖離與位階。`;
+  const prompt = `你是一個嚴格的數據處理引擎。請針對以下特定清單進行大盤位階分析：[${tickers}]。
+  使用 Google Search 查詢最新收盤價、季線 (60MA)、年線 (240MA)。判斷位階 0-100 並回傳 JSON。`;
 
   const response = await ai.models.generateContent({
     model: "gemini-3-pro-preview",
     contents: prompt,
     config: {
+      temperature: 0,
       tools: [{ googleSearch: {} }],
       responseMimeType: "application/json",
       responseSchema: {
@@ -265,33 +310,13 @@ export const scanMarketStatus = async (): Promise<MarketResult[]> => {
 
 export const fetchMarketNews = async (): Promise<NewsResponse> => {
   const ai = new GoogleGenAI({ apiKey: process.env.API_KEY || '' });
-  const prompt = `你是一位崇尚「題材炒作」與「資金流向」的市場消息靈通人士。你的座右銘是：「風口來了，豬都會飛。」
-  請搜尋**最近一個月內**台股市場最熱門的「八卦」、「題材」、「籌碼動向」與「社群熱議」話題。
-  
-  任務 1: 詳細新聞清單
-  重點關注：
-  1. 新聞標題與市場情緒 (Sentiment)：誇張、聳動、具爆發力的題材。
-  2. 法人籌碼 (Chips)：外資、投信異常買賣超的標的。
-  3. 社群熱度 (Community)：PTT 股版、同學會討論度最高的股票。
-  4. 產業行事曆 (Event)：法說會、展覽 (如 CES)、新產品發布。
-  請整理出 6 則最符合「風口」的消息。
-
-  任務 2: 市場脈動總結 (Market Pulse)
-  - trendSummary: 請用一段精簡的話 (50字內)，總結目前市場的主流資金流向與整體氣氛 (例如：資金全面湧入 AI 供應鏈，航運股休息)。
-  - hotSectors: 請歸納出目前最熱門的 3-4 個「產業板塊」(例如：半導體、重電、航運)，並給予每個板塊 0-100 的熱度評分 (intensity)。
-  
-  欄位說明：
-  - title: 聳動且吸引眼球的標題。
-  - summary: 像在講內線消息一樣的口吻，簡述資金流向與炒作理由 (50字內)。
-  - category: 必須為 'Hype'(題材), 'Chips'(籌碼), 'Community'(社群), 'Event'(行事曆), 'Policy'(政策) 其中之一。
-  - sentiment: positive(偏多/炒作), negative(偏空/倒貨), neutral(觀望)。
-  - keywords: 該新聞相關的熱門關鍵字。
-  - relatedTickers: 相關個股代號。`;
+  const prompt = `搜尋最近一個月內台股市場最熱門的「題材」、「籌碼動向」與「社群熱議」話題。整理出 6 則最符合「風口」的消息與產業熱度。回傳 JSON。`;
 
   const response = await ai.models.generateContent({
     model: "gemini-3-pro-preview",
     contents: prompt,
     config: {
+      temperature: 0,
       tools: [{ googleSearch: {} }],
       responseMimeType: "application/json",
       responseSchema: {

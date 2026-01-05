@@ -4,19 +4,24 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --port 3000",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "start": "node start.js",
+    "start:unix": "bash start.sh",
+    "apply-refactor": "node -e \"require('fs').copyFileSync('App_refactored.tsx', 'App.tsx'); console.log('✓ 已應用重構版 App.tsx')\"",
+    "test-api": "npx tsx test-taiwan-stock-api.ts"
   },
   "dependencies": {
+    "@google/genai": "1.34.0",
     "react": "18.2.0",
     "react-dom": "18.2.0",
-    "recharts": "2.12.7",
-    "@google/genai": "1.34.0"
+    "recharts": "2.12.7"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",
     "@vitejs/plugin-react": "^5.0.0",
+    "tsx": "^4.21.0",
     "typescript": "~5.8.2",
     "vite": "^6.2.0"
   }

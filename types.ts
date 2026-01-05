@@ -52,19 +52,19 @@ export interface ScannerResult {
   name: string;
   currentPrice: number;
   currentPB: number;
-  greenThreshold: number; 
-  gapToThreshold: number; 
+  greenThreshold: number;
+  gapToThreshold: number;
   isGreenZone: boolean;
   dividendYield: number;
   consecutiveYears: number;
-  roe: number; 
-  avgRoe3Y: number; 
+  roe: number;
+  avgRoe3Y: number;
   eps: number;
   epsGrowth: number;
   isRoeStable: boolean;
   averageVolume20d: number;
   isLiquid: boolean;
-  isSafe: boolean; 
+  isSafe: boolean;
   isLongTermInvest: boolean;
   retailCountCurrent: number;
   retailCountPrevious: number;
@@ -77,10 +77,10 @@ export interface MarketResult {
   ticker: string;
   name: string;
   currentPrice: number;
-  priceLevel: number; 
-  deviationFromYearly: number; 
-  deviationFromQuarterly: number; 
-  drawdownFromHigh: number; 
+  priceLevel: number;
+  deviationFromYearly: number;
+  deviationFromQuarterly: number;
+  drawdownFromHigh: number;
   dividendYield: number;
   status: 'crisis_buy' | 'bull_pullback' | 'neutral' | 'overheated';
   signal: string;
@@ -113,14 +113,14 @@ export interface NewsResponse {
   pulse: MarketPulse;
 }
 
-// User specified fixed list (27 Financial stocks)
+// User specified fixed list (30 Financial stocks)
 export const FINANCIAL_STOCKS = [
   // 金控 (Holdings)
-  '2881', '2882', '2891', '2886', '2892', '5880', '2880', '2884', '2885', '2883', '2890', '2887', '2889',
+  '2880', '2881', '2882', '2883', '2884', '2885', '2886', '2887', '2888', '2890', '2891', '2892', '5880',
   // 銀行 (Banks)
-  '2801', '2834', '5876', '2812', '2809', '2838', '2845', '2897',
+  '2801', '2809', '2812', '2834', '2836', '2838', '2845', '2849', '2897', '5876', '5878', '6005',
   // 保險/產險 (Insurance)
-  '2851', '2850', '2852', '2832', '2816', '2867'
+  '2850', '2851', '2852', '2855', '2867'
 ];
 
 // Fixed Universe for Long Term Strategy (Taiwan 50 + AI + ETFs)
@@ -135,7 +135,7 @@ export const LONG_TERM_STOCKS = [
   '2379', // 瑞昱
   '3443', // 創意
   '3661', // 世芯-KY
-  
+
   // --- AI 伺服器與電腦周邊 (AI Server / PC) ---
   '2317', // 鴻海
   '2382', // 廣達
@@ -146,7 +146,7 @@ export const LONG_TERM_STOCKS = [
   '2308', // 台達電
   '2357', // 華碩
   '4938', // 和碩
-  
+
   // --- 網通與光電 (Networking / Optoelectronics) ---
   '2345', // 智邦
   '3008', // 大立光

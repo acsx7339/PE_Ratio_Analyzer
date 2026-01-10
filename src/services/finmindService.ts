@@ -142,6 +142,18 @@ export const getStockInfo = async (ticker: string): Promise<any> => {
   return data.length > 0 ? data[0] : null;
 };
 
+/**
+ * 取得股票配息資料
+ */
+export const getStockDividends = async (ticker: string): Promise<any[]> => {
+  const dataId = ticker.replace(".TW", "");
+  const today = new Date();
+  const tenYearsAgo = new Date(today.getFullYear() - 12, today.getMonth(), today.getDate()); // 取長一點確保覆蓋
+  const startDate = tenYearsAgo.toISOString().split('T')[0];
+
+  return fetchFinMindData("TaiwanStockDividend", dataId, startDate);
+};
+
 // ============================================
 // 批次處理與快取
 // ============================================
@@ -212,10 +224,14 @@ export const scanFinancialStocks = async (
     try {
       console.log(`${progress} 處理 ${ticker}...`);
 
-      // 並行取得 PBR 和價格資料
-      const [pbrData, priceData] = await Promise.all([
+      // 並行取得 PBR、價格和配息資料 (配息失敗不應影響主流程)
+      const [pbrData, priceData, dividendData] = await Promise.all([
         getStockPBR(ticker),
-        getStockPrice(ticker)
+        getStockPrice(ticker),
+        getStockDividends(ticker).catch(err => {
+          console.warn(`${progress} ${ticker} 配息資料獲取失敗, 將忽略:`, err);
+          return [];
+        })
       ]);
 
       if (pbrData.length === 0 || priceData.length === 0) {
@@ -254,6 +270,43 @@ export const scanFinancialStocks = async (
         ? (latestPBR.PBR / latestPBR.PER) * 100
         : 0;
 
+      // 計算連續配息年數
+      let consecutiveYears = 0;
+      let dividendYield = latestPBR.dividend_yield || 0;
+
+      if (dividendData && dividendData.length > 0) {
+        // 整理配息資料：按年份分組 (有些公司一年配多次)
+        const dividendsByYear = new Map<number, number>();
+
+        dividendData.forEach((d: any) => {
+          const year = new Date(d.date).getFullYear();
+          const totalDiv = (parseFloat(d.CashEarningsDistribution || 0) + parseFloat(d.StockEarningsDistribution || 0));
+          dividendsByYear.set(year, (dividendsByYear.get(year) || 0) + totalDiv);
+        });
+
+        const currentYear = new Date().getFullYear();
+        // 檢查過去 10 年
+        for (let y = currentYear - 1; y >= currentYear - 10; y--) {
+          const div = dividendsByYear.get(y);
+          if (div && div > 0) {
+            consecutiveYears++;
+          } else {
+            // 如果當年沒配，但再前一年有，可能只是今年還沒公佈？
+            // 嚴格來說，連續配息是指「不中斷」。如果中間斷掉就停。
+            // 考慮到發放日期的時間差，如果是今年的資料還沒出來，不應該算斷掉。
+            // 但我們是從去年開始算 (currentYear - 1)，通常都已經發了。
+            // 簡單起見，一旦遇到 0 就停止。
+            break;
+          }
+        }
+
+        // 如果最新的殖利率是 0，嘗試用去年的配息計算
+        if (dividendYield === 0 && latestPrice.close > 0) {
+          const lastYearDiv = dividendsByYear.get(currentYear - 1) || 0;
+          dividendYield = (lastYearDiv / latestPrice.close) * 100;
+        }
+      }
+
       results.push({
         ticker,
         name: stockNames.get(ticker) || ticker,
@@ -262,8 +315,8 @@ export const scanFinancialStocks = async (
         greenThreshold: pb25,
         gapToThreshold: pb25 > 0 ? ((currentPB - pb25) / pb25) * 100 : 0,
         isGreenZone,
-        dividendYield: latestPBR.dividend_yield || 0,
-        consecutiveYears: 0, // FinMind 無此資料
+        dividendYield: Math.round(dividendYield * 100) / 100,
+        consecutiveYears,
         roe: Math.round(roe * 100) / 100,
         avgRoe3Y: 0, // 需要歷史資料計算
         eps: 0,

@@ -1,6 +1,7 @@
 
 import React, { useState, useCallback, useMemo } from 'react';
-import { scanFinancialStocks, scanMarketStatus, fetchMarketNews } from './services/geminiService';
+import { scanFinancialStocks as scanFinancialStocksGemini, scanMarketStatus, fetchMarketNews } from './services/geminiService';
+import { scanFinancialStocks as scanFinancialStocksFinMind } from './services/finmindService';
 import { ScannerResult, MarketResult, NewsItem, MarketPulse } from './types';
 
 const PriceLevelGauge: React.FC<{ level: number }> = ({ level }) => {
@@ -74,7 +75,7 @@ const App: React.FC = () => {
     e?.stopPropagation();
     setFinancialLoading(true);
     try {
-      const data = await scanFinancialStocks(false);
+      const data = await scanFinancialStocksFinMind(false);
       setFinancialResults(data);
     } catch (e) {
       console.error("Financial scan failed", e);
@@ -100,7 +101,7 @@ const App: React.FC = () => {
     e?.stopPropagation();
     setLongTermLoading(true);
     try {
-      const longTermData = await scanFinancialStocks(true);
+      const longTermData = await scanFinancialStocksFinMind(true);
       setLongTermResults(longTermData);
     } catch (e) {
       console.error("Long term scan failed", e);
@@ -145,7 +146,7 @@ const App: React.FC = () => {
       // 2. Financial Scan
       setFinancialLoading(true);
       try {
-        const financialData = await scanFinancialStocks(false);
+        const financialData = await scanFinancialStocksFinMind(false);
         setFinancialResults(financialData);
       } catch (e) {
         console.error("Financial scan failed", e);
@@ -156,7 +157,7 @@ const App: React.FC = () => {
       // 3. Long Term Scan
       setLongTermLoading(true);
       try {
-        const longTermData = await scanFinancialStocks(true);
+        const longTermData = await scanFinancialStocksFinMind(true);
         setLongTermResults(longTermData);
       } catch (e) {
         console.error("Long term scan failed", e);

@@ -135,7 +135,7 @@ export async function updateStockDailyData(symbol: string) {
       tradingVolume: parseInt(quote.tradeVolume || 0),
     });
 
-    console.log(`[Data Service] Updated ${symbol}: Close=${quote.close}, MA60=${ma60.toFixed(2)}, MA240=${ma240.toFixed(2)}`);
+    // console.log(`[Data Service] Updated ${symbol}: Close=${quote.close}, MA60=${ma60.toFixed(2)}, MA240=${ma240.toFixed(2)}`);
   } catch (error) {
     console.error(`[Data Service] Error updating ${symbol}:`, error);
   }
@@ -149,13 +149,13 @@ export async function updateFinancialStocksData() {
     '2834', '2812', '2809', '2845',
   ];
 
-  console.log('[Data Service] Starting financial stocks update...');
+  // console.log('[Data Service] Starting financial stocks update...');
   for (const symbol of FINANCIAL_STOCKS) {
     await updateStockDailyData(symbol);
     // 避免 API 限流
     await new Promise(resolve => setTimeout(resolve, 100));
   }
-  console.log('[Data Service] Financial stocks update completed');
+  // console.log('[Data Service] Financial stocks update completed');
 }
 
 // 獲取股票歷史數據

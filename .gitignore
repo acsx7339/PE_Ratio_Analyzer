@@ -22,3 +22,12 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Security
+.env
+
+# Backups
+*.bak
+
+# Testing
+coverage/
